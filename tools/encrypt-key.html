@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tạo chuỗi khóa Gemini</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'" />
+<style>
+  :root { --bg:#EEF1F4; --panel:#fff; --ink:#16202B; --ink2:#4B5868; --line:#C9D2DC; --copper:#B4622D; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0F1822; --panel:#172331; --ink:#E8EEF4; --ink2:#A3B2C2; --line:#2F4359; --copper:#D4783C; } }
+  * { box-sizing: border-box; } body { margin: 0; font: 15px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 620px; margin: 32px auto; padding: 0 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-bottom: 16px; }
+  h1 { font-size: 21px; margin: 0 0 8px; } p { color: var(--ink2); margin: 0 0 10px; }
+  input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; font: inherit; background: var(--panel); color: inherit; }
+  .btn { margin-top: 14px; border: 0; border-radius: 11px; padding: 11px 18px; font: inherit; font-weight: 600; background: var(--copper); color: #fff; cursor: pointer; }
+  pre { background: var(--bg); border-radius: 11px; padding: 14px; white-space: pre-wrap; word-break: break-all; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Tạo chuỗi khóa Gemini</h1>
+    <p>Dán khóa API Gemini rồi bấm Tạo. Trang chạy trên máy bạn, không gửi gì ra ngoài.</p>
+    <input id="key" type="password" placeholder="Khóa API Gemini" autocomplete="off" />
+    <button class="btn" id="go">Tạo</button>
+    <div id="out" hidden>
+      <p style="margin-top:16px">Dán dòng sau vào <code>config.js</code>, thay dòng <code>API_KEY: "…",</code> cũ:</p>
+      <pre id="line"></pre>
+    </div>
+  </div>
+  <div class="card">
+    <p>Chuỗi này chỉ giúp khóa không nằm ở dạng chữ thường trong mã nguồn. Người rành kỹ thuật vẫn có thể giải ra, nên hãy giới hạn khóa theo tên miền (HTTP referrer) và đặt hạn mức trong Google Cloud.</p>
+  </div>
+</main>
+<script>
+// Phải khớp với revealKey() trong js/ai.js
+const MASK = "pm01-dien";
+const hide = (k) => btoa([...k].map((c, i) => String.fromCharCode(c.charCodeAt(0) ^ MASK.charCodeAt(i % MASK.length))).join("")).split("").reverse().join("");
+document.getElementById("go").onclick = () => {
+  const k = document.getElementById("key").value.trim();
+  if (!k) return;
+  document.getElementById("line").textContent = `API_KEY: "${hide(k)}",`;
+  document.getElementById("out").hidden = false;
+  document.getElementById("key").value = "";
+};
+</script>
+</body>
+</html>
