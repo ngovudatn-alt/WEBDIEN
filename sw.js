@@ -1,6 +1,6 @@
 // Service worker: lưu giao diện vào bộ nhớ đệm để mở nhanh và mở được khi mất mạng.
 // Khi sửa code, tăng VERSION để trình duyệt tải bản mới.
-const VERSION = "pm01-v1.0.4";
+const VERSION = "pm01-v1.0.7";
 const SHELL = [
   "./", "index.html", "config.js", "manifest.webmanifest", "css/app.css",
   "js/main.js", "js/util.js", "js/state.js", "js/commands.js", "js/history.js", "js/energy.js", "js/tariff.js",

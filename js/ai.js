@@ -211,7 +211,9 @@ let cooldownUntil = 0;
 async function callGemini(summary, key) {
   const models = [CONFIG.AI.MODEL, ...(CONFIG.AI.FALLBACK_MODELS || [])];
   let lastErr = null;
-  for (const model of models) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let mi = 0, attempt = 0; mi < models.length; ) {
+    const model = models[mi];
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), CONFIG.AI.TIMEOUT_MS);
     try {
@@ -235,14 +237,21 @@ async function callGemini(summary, key) {
         } catch {}
         const err = new Error(msg); err.status = res.status;
         if (res.status === 429) {
+          // mỗi model có hạn mức riêng → thử model kế tiếp; hết cả thì mới tạm dừng gọi
           const ra = Math.ceil(retry || +res.headers.get("retry-after") || 60);
-          cooldownUntil = Date.now() + ra * 1000;
-          err.message = `đã hết lượt dùng, thử lại sau khoảng ${ra} giây`;
-          throw err;
+          err.message = `đã hết lượt dùng, thử lại sau khoảng ${ra} giây`; err.retryAfter = ra;
+          lastErr = err; mi++; attempt = 0; continue;
         }
         if (res.status === 400 && /API key/i.test(msg)) { err.message = "khóa không hợp lệ"; throw err; }
         if (res.status === 403) { err.message = "khóa bị từ chối trên tên miền này"; throw err; }
-        if (res.status === 404 || /not found|not supported/i.test(msg)) { lastErr = err; continue; } // thử model kế tiếp
+        if (res.status === 404 || /not found|not supported/i.test(msg)) { lastErr = err; mi++; attempt = 0; continue; } // thử model kế tiếp
+        if (res.status >= 500) {
+          // Máy chủ Google quá tải/tạm lỗi (503 "high demand"…): đợi rồi thử lại 1 lần, sau đó chuyển model khác
+          err.message = "máy chủ Gemini đang quá tải, sẽ tự thử lại sau ít phút";
+          lastErr = err;
+          if (attempt === 0) { attempt = 1; await sleep(2500); } else { mi++; attempt = 0; }
+          continue;
+        }
         throw err;
       }
       const j = await res.json();
@@ -253,10 +262,11 @@ async function callGemini(summary, key) {
       clearTimeout(to);
       if (e.name === "AbortError") e.message = "Gemini phản hồi quá lâu";
       if (e instanceof TypeError) e.message = "không có kết nối mạng";
-      if (e.status === 404) { lastErr = e; continue; }
+      if (e.status === 404) { lastErr = e; mi++; attempt = 0; continue; }
       throw e;
     }
   }
+  if (lastErr?.status === 429) cooldownUntil = Date.now() + lastErr.retryAfter * 1000;
   throw lastErr || new Error("model không khả dụng");
 }
 
@@ -333,7 +343,9 @@ class AiService extends Emitter {
   async autoTick() {
     const n = CONFIG.AI.AUTO_INTERVAL_MIN;
     if (!n || document.hidden || this.running) return;
-    if (this.last && Date.now() - this.last.at < n * 60_000) return;
+    // lần trước Gemini lỗi tạm thời (quá tải, mất mạng…) → thử lại sau 5 phút thay vì đợi cả chu kỳ
+    const L = this.last, wait = L && L.mode === "local" && L.error && this.key ? Math.min(5, n) : n;
+    if (L && Date.now() - L.at < wait * 60_000) return;
     try { await this.run(); } catch (e) { if (!e.notEnough) console.warn(e); }
   }
 }

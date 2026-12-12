@@ -1,4 +1,4 @@
-// Kết nối HiveMQ Cloud qua WebSocket TLS (wss://…:8884/mqtt) bằng mqtt.js.
+// Kết nối EMQX Cloud qua WebSocket TLS (wss://…:8084/mqtt) bằng mqtt.js.
 // Phát sự kiện: "conn" (trạng thái kết nối của web), "msg" (kind, payload, meta).
 import mqtt from "../vendor/mqtt-5.16.1.esm.js";
 import { CONFIG } from "../config.js";

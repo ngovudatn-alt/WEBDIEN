@@ -10,9 +10,9 @@ export const CONFIG = {
   DEVICE_NAME: "Thiết bị đo điện PM01",        // tên hiển thị trên giao diện
   DEVICE_LOCATION: "Phòng thí nghiệm",         // vị trí lắp (hiển thị phụ)
 
-  // ---- MQTT (HiveMQ Cloud, WebSocket TLS) ----
+  // ---- MQTT (EMQX Cloud Serverless, WebSocket TLS) ----
   MQTT: {
-    URL: "wss://e505ffcc0c99441e8008ac847c2b4434.s1.eu.hivemq.cloud:8884/mqtt", // địa chỉ WSS của cluster HiveMQ
+    URL: "wss://y8198122.ala.asia-southeast1.emqxsl.com:8084/mqtt", // EMQX Console → Overview: Address + WebSocket over TLS/SSL Port
     USERNAME: "ELECTRIC",                      // tài khoản MQTT (nên tạo tài khoản riêng cho web, xem README)
     PASSWORD: "12345678",                      // mật khẩu tài khoản MQTT – NÊN ĐỔI mật khẩu mạnh
     BASE_TOPIC: "datn/pm01",                   // <BASE> – phải trùng MQTT_BASE_TOPIC của firmware
@@ -77,7 +77,7 @@ export const CONFIG = {
   // ---- Phân tích AI (Gemini) ----
   AI: {
     MODEL: "gemini-3.5-flash-lite",          // model chính
-    FALLBACK_MODELS: ["gemini-3.5-flash"],   // thử lần lượt nếu model chính không dùng được
+    FALLBACK_MODELS: ["gemini-3.5-flash", "gemini-flash-latest"],   // thử lần lượt nếu model chính quá tải/không dùng được
     API_BASE: "https://generativelanguage.googleapis.com/v1beta",
     AUTO_INTERVAL_MIN: 30,                   // tự phân tích mỗi N phút (0 = tắt)
     MIN_SAMPLES: 30,                         // cần tối thiểu bao nhiêu mẫu mới phân tích

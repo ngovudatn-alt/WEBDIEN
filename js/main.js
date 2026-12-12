@@ -186,8 +186,24 @@ async function boot() {
   renderTop();
 
   // PWA: service worker (chỉ trên https hoặc localhost)
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-    navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW lỗi", e));
+  if ("serviceWorker" in navigator) {
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) || /^192\.168\.|^10\./.test(location.hostname);
+    if (local && !new URLSearchParams(location.search).has("sw")) {
+      // Chạy thử trên máy (Live Server, python http.server…): không dùng bộ nhớ đệm để sửa code là thấy ngay.
+      // Gỡ service worker cũ nếu có, rồi tải lại 1 lần cho sạch. Muốn thử PWA trên máy thì thêm ?sw=1.
+      navigator.serviceWorker.getRegistrations().then(async (regs) => {
+        if (!regs.length) return;
+        await Promise.all(regs.map((r) => r.unregister()));
+        await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+        location.reload();
+      });
+    } else if (location.protocol === "https:" || local) {
+      // Có bản mới (đổi VERSION trong sw.js) → service worker mới tiếp quản thì tải lại trang 1 lần để chạy code mới
+      const had = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+      navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW lỗi", e));
+    }
   }
 }
 

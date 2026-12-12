@@ -1,6 +1,6 @@
 # Web giám sát điện năng – Đề tài 1 (thiết bị đo điện PM01)
 
-Trang web tĩnh (HTML + CSS + JavaScript thuần, ES modules, **không cần bước build**) để giám sát thiết bị đo điện ESP32 + PZEM-004T qua **HiveMQ Cloud (MQTT over WebSocket TLS)**, đưa lên **GitHub Pages**, cài được lên điện thoại như ứng dụng (PWA), có **phân tích AI bằng Gemini** (khóa đã mã hóa) và **chế độ demo** không cần mạch.
+Trang web tĩnh (HTML + CSS + JavaScript thuần, ES modules, **không cần bước build**) để giám sát thiết bị đo điện ESP32 + PZEM-004T qua **EMQX Cloud Serverless (MQTT over WebSocket TLS)**, đưa lên **GitHub Pages**, cài được lên điện thoại như ứng dụng (PWA), có **phân tích AI bằng Gemini** (khóa đã mã hóa) và **chế độ demo** không cần mạch.
 
 ---
 
@@ -28,7 +28,7 @@ WEB/
 ├─ css/app.css             giao diện (biến màu sáng/tối, bố cục điện thoại/máy tính)
 ├─ js/
 │  ├─ main.js              khởi động, điều hướng, thanh trạng thái, cảnh báo
-│  ├─ mqtt-client.js       kết nối HiveMQ (mqtt.js), subscribe/publish đúng hợp đồng
+│  ├─ mqtt-client.js       kết nối EMQX (mqtt.js), subscribe/publish đúng hợp đồng
 │  ├─ demo.js              thiết bị giả lập + tạo lịch sử giả
 │  ├─ state.js             chuẩn hóa bản tin, trạng thái trung tâm
 │  ├─ commands.js          gửi lệnh, chờ ack theo id, timeout 8 s
@@ -56,7 +56,7 @@ Không dùng CDN: mọi thư viện đã nằm trong `vendor/` với phiên bả
 | Mục | Ý nghĩa |
 |---|---|
 | `DEVICE_NAME`, `DEVICE_LOCATION` | tên, vị trí hiển thị |
-| `MQTT.URL` | `wss://<cluster>.s1.eu.hivemq.cloud:8884/mqtt` (lấy trong HiveMQ Console → Overview) |
+| `MQTT.URL` | `wss://<deployment>.ala.asia-southeast1.emqxsl.com:8084/mqtt` (EMQX Console → Overview: Address + WebSocket over TLS/SSL Port) |
 | `MQTT.USERNAME`, `MQTT.PASSWORD` | tài khoản **dành riêng cho web** (xem mục 4) |
 | `MQTT.BASE_TOPIC` | `<BASE>`, mặc định `datn/pm01` – phải trùng `MQTT_BASE_TOPIC` của firmware |
 | `MQTT.ACK_TIMEOUT_MS` | chờ ack của lệnh (mặc định 8000 ms) |
@@ -70,19 +70,18 @@ Không dùng CDN: mọi thư viện đã nằm trong `vendor/` với phiên bả
 
 Sửa xong tải lại trang. Nếu đã cài như ứng dụng mà chưa thấy thay đổi: tăng `VERSION` trong `sw.js` hoặc tải lại 2 lần.
 
-## 4. Tài khoản HiveMQ cho web (hạn chế quyền)
+## 4. Tài khoản EMQX cho web (hạn chế quyền)
 
-Mọi thứ trong trang tĩnh (kể cả mật khẩu MQTT trong `config.js`) **ai mở trang cũng xem được**. Vì vậy dùng tài khoản riêng cho web, khác tài khoản của ESP32:
+Mọi thứ trong trang tĩnh (kể cả mật khẩu MQTT trong `config.js`) **ai mở trang cũng xem được**. Cách đơn giản nhất là dùng chung một tài khoản cho ESP32 và web; muốn an toàn hơn thì tạo tài khoản riêng cho web và giới hạn quyền.
 
-**Quyền lý tưởng cho web:** chỉ *subscribe* `<BASE>/telemetry`, `<BASE>/status`, `<BASE>/event`, `<BASE>/settings`, `<BASE>/ack` và chỉ *publish* vào `<BASE>/cmd`.
+**Tạo tài khoản:** EMQX Console → deployment → **Access Control → Authentication** → **Add** → nhập username/password. Gói Serverless bắt buộc có tài khoản mới kết nối được.
 
-- **Gói Starter trở lên** (có Role): tạo 2 permission
-  1. `pm01-web-read`: Topic filter `datn/pm01/#`, kiểu **Subscribe Only**.
-  2. `pm01-web-cmd`: Topic filter `datn/pm01/cmd`, kiểu **Publish Only**.
-  Gộp hai permission vào role `pm01-web`, gán role này cho credential `web_viewer`.
-- **Gói Serverless (miễn phí)**: mỗi credential chỉ gắn được **một** permission (tùy phiên bản console, có thể kèm một topic filter). Cách tốt nhất có thể: permission **Publish and Subscribe** với topic filter `datn/pm01/#` (nếu console cho nhập filter). Không tách được đọc/ghi trên gói này – hãy ghi rõ giới hạn này trong báo cáo.
+**Giới hạn quyền cho tài khoản web** (Access Control → **Authorization**, thêm quy tắc theo username của web):
+1. Cho phép (Allow) **Subscribe** `datn/pm01/#`.
+2. Cho phép (Allow) **Publish** `datn/pm01/cmd`.
+3. Chặn (Deny) **Publish** `datn/pm01/#` – để web không giả được số liệu của thiết bị.
 
-Cách tạo: HiveMQ Console → cluster → **Access Management** → **Permissions** (tạo permission) → **Credentials** → nhập username/password, chọn permission/role → Save (có hiệu lực sau ~1 phút).
+Quy tắc khớp từ trên xuống, nên giữ đúng thứ tự trên. Thử lại bằng MQTTX với tài khoản web: gửi vào `datn/pm01/telemetry` phải bị từ chối, gửi vào `datn/pm01/cmd` thì được.
 
 Khuyến nghị thêm:
 - ESP32 dùng tài khoản khác (đầy đủ quyền trên `datn/pm01/#`), không bao giờ đưa lên web.
@@ -189,10 +188,10 @@ Xử lý đặc biệt:
 
 ## 12. Kiểm tra khi có thiết bị thật
 
-1. Firmware và web cùng `BASE_TOPIC`; HiveMQ có 2 tài khoản (ESP32 và web).
+1. Firmware và web cùng `BASE_TOPIC`; EMQX có tài khoản cho ESP32 và web.
 2. Mở web (không `?demo=1`): chip **Web: Đã kết nối broker** xanh. Nếu báo *Not authorized* → sai tài khoản/quyền.
 3. Thiết bị chạy: chip **Trực tuyến**, số đo nhảy theo chu kỳ, “cập nhật vừa xong”.
-4. Rút nguồn ESP32: sau ~1,5 × keepalive của firmware, HiveMQ phát LWT → băng **Thiết bị ngoại tuyến** + âm báo.
+4. Rút nguồn ESP32: sau ~1,5 × keepalive của firmware, broker phát LWT → băng **Thiết bị ngoại tuyến** + âm báo.
 5. Thử từng lệnh ở Điều khiển, xem ack **Thành công**; thử ngưỡng sai (ví dụ `uv` ≥ `ov`) để thấy web chặn trước khi gửi; thử gửi giá trị biên để thấy firmware trả `ok:false`.
 6. Rút dây PZEM: telemetry có `err = 1` → nhãn **Không tin cậy**, event `pzem_lost`.
 7. So `u`, `f` trên web với đồng hồ vạn năng; so `e` với màn OLED.
